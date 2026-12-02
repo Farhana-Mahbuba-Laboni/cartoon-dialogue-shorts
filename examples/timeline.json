@@ -1,0 +1,94 @@
+{
+  "_comment": "Declarative 1080x1920 30fps Short configuration for render_cartoon_short.py",
+  "audio": "/tmp/dialogue_48k.wav",
+  "speech_windows": "/tmp/speech_windows.json",
+  "subtitles": "./subtitles.json",
+  "subtitle_bottom_y": 430.0,
+  "ink_rgb": [42, 28, 22],
+  "_plates_note": "Auto-populated by calibrate_plate.py --image <img.jpg> --name <id> --preview /tmp/<id>_calib.jpg --register timeline.json",
+  "plates": {
+    "char_a_calm": {
+      "image": "./assets/char_a_calm.jpg",
+      "eye_specs": [
+        {"box": [336, 486, 366, 538], "skin_xy": [332, 512], "curve": [351.0, 512.0, 11.0, 4.5]},
+        {"box": [430, 486, 460, 538], "skin_xy": [464, 512], "curve": [445.0, 512.0, 11.0, 4.5]}
+      ],
+      "mouth": {"box": [372, 598, 434, 626], "skin_xy": [403, 590], "center": [403, 612], "scale": 1.24},
+      "forehead_brow": {"skin_xy": [400, 436], "boxes": [[320, 456, 384, 484], [418, 456, 482, 484]]}
+    },
+    "char_b_annoyed": {
+      "image": "./assets/char_b_annoyed.jpg",
+      "eye_specs": [
+        {"box": [272, 489, 298, 541], "skin_xy": [270, 512], "curve": [285.0, 514.6, 9.4, 4.5]},
+        {"box": [376, 490, 403, 542], "skin_xy": [402, 519], "curve": [389.5, 515.6, 9.9, 4.5]}
+      ],
+      "mouth": {"box": [296, 596, 393, 630], "skin_xy": [343, 589], "center": [344, 613], "scale": 1.26}
+    },
+    "char_b_deadpan": {
+      "image": "./assets/char_b_deadpan.jpg",
+      "eye_specs": [
+        {"box": [291, 482, 323, 541], "skin_xy": [294, 509], "curve": [307.0, 510.8, 11.6, 5.0]},
+        {"box": [415, 481, 447, 540], "skin_xy": [445, 510], "curve": [431.0, 509.8, 11.6, 5.0]}
+      ],
+      "mouth": {"box": [345, 591, 427, 622], "skin_xy": [385, 583], "center": [386, 606], "scale": 1.26}
+    },
+    "wide_reveal": {
+      "image": "./assets/wide_reveal.jpg"
+    }
+  },
+  "blink_times": [1.40, 3.60, 5.80, 7.90, 9.60],
+  "timeline": [
+    {
+      "_comment": "Beat 1: Base 1.00x -> 1.035x forward push-in",
+      "start": 0.00,
+      "end": 2.38,
+      "plate": "char_a_calm",
+      "zoom_start": 1.00,
+      "zoom_end": 1.035
+    },
+    {
+      "_comment": "Beat 2: Punch-in on Character B",
+      "start": 2.38,
+      "end": 4.66,
+      "plate": "char_b_annoyed",
+      "zoom_start": 1.14,
+      "zoom_end": 1.18
+    },
+    {
+      "_comment": "Beat 3: Escalating punch-in + brow lift on Character A",
+      "start": 4.66,
+      "end": 7.11,
+      "plate": "char_a_calm",
+      "zoom_start": 1.30,
+      "zoom_end": 1.35,
+      "brow_lift": {"start": 4.75, "dur": 1.8, "dy": -4.0}
+    },
+    {
+      "_comment": "Beat 4: Mandatory 1.5s pre-punchline silent pause (mouth strictly closed)",
+      "start": 7.11,
+      "end": 8.61,
+      "plate": "char_b_annoyed",
+      "force_closed": true,
+      "zoom_start": 1.35,
+      "zoom_end": 1.40
+    },
+    {
+      "_comment": "Beat 5: Deadpan punchline delivery",
+      "start": 8.61,
+      "end": 10.50,
+      "plate": "char_b_deadpan",
+      "zoom_start": 1.44,
+      "zoom_end": 1.49
+    },
+    {
+      "_comment": "Beat 6: Static 1.00x or forward 3.5% push-in wide reveal (never zoom out)",
+      "start": 10.50,
+      "end": 12.00,
+      "plate": "wide_reveal",
+      "force_closed": true,
+      "zoom_start": 1.00,
+      "zoom_end": 1.035
+    }
+  ],
+  "preview_times": [1.40, 3.60, 5.80, 7.90, 9.60, 11.50]
+}

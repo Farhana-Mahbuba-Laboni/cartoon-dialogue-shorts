@@ -1,0 +1,64 @@
+[
+  {
+    "start": 0.08,
+    "end": 2.38,
+    "speaker": "char_a",
+    "lines": [
+      [
+        {"text": "Wait,", "start": 0.15, "end": 0.48},
+        {"text": "you're", "start": 0.56, "end": 0.85},
+        {"text": "telling", "start": 0.85, "end": 1.25},
+        {"text": "me", "start": 1.25, "end": 1.45}
+      ],
+      [
+        {"text": "you", "start": 1.45, "end": 1.65},
+        {"text": "didn't", "start": 1.65, "end": 1.95},
+        {"text": "notice?", "start": 1.95, "end": 2.28}
+      ]
+    ]
+  },
+  {
+    "start": 2.38,
+    "end": 4.66,
+    "speaker": "char_b",
+    "lines": [
+      [
+        {"text": "I", "start": 2.45, "end": 2.65},
+        {"text": "dropped", "start": 2.65, "end": 3.15},
+        {"text": "hints", "start": 3.15, "end": 3.60}
+      ],
+      [
+        {"text": "three", "start": 3.65, "end": 4.05},
+        {"text": "times.", "start": 4.05, "end": 4.54}
+      ]
+    ]
+  },
+  {
+    "start": 4.66,
+    "end": 7.11,
+    "speaker": "char_a",
+    "lines": [
+      [
+        {"text": "Wait...", "start": 4.74, "end": 5.30},
+        {"text": "that", "start": 5.50, "end": 5.85},
+        {"text": "was", "start": 5.85, "end": 6.20}
+      ],
+      [
+        {"text": "a", "start": 6.20, "end": 6.38},
+        {"text": "warning?", "start": 6.38, "end": 7.05}
+      ]
+    ]
+  },
+  {
+    "start": 8.61,
+    "end": 10.50,
+    "speaker": "char_b",
+    "lines": [
+      [
+        {"text": "Look", "start": 8.68, "end": 9.10},
+        {"text": "behind", "start": 9.10, "end": 9.75},
+        {"text": "you.", "start": 9.75, "end": 10.30}
+      ]
+    ]
+  }
+]

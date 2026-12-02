@@ -1,0 +1,11 @@
+{
+  "name": "cartoon-dialogue-shorts",
+  "displayName": "2D Cartoon Dialogue Shorts",
+  "version": "1.0.0",
+  "description": "Production workflow and strict animation rules for 2D flat-shaded webtoon dialogue Shorts/Reels (1080x1920, 30 fps) with locked torso facial animation, natural lip-sync, escalating push-ins, diagonal split-screens, and speaker color-coded karaoke captions. Completely separate from hand-drawn ink/watercolor UX videos.",
+  "suggestedPrompts": [
+    "Animate a 2D cartoon dialogue Short for Character A and Character B using these voice tracks",
+    "Write a two-character comedy voice script and karaoke captions for Character A and Character B",
+    "Render a 1080x1920 lip-synced cartoon skit with diagonal split-screen climax and foley"
+  ]
+}

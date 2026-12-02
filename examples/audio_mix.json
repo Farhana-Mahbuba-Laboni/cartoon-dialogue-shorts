@@ -1,0 +1,54 @@
+{
+  "_comment": "Audio mixing recipe for mix_cartoon_audio.py (48 kHz mono, -16 LUFS mastered)",
+  "duration_sec": 12.00,
+  "scene": "living_room",
+  "_scene_options": ["living_room", "office", "cafe", "outdoor"],
+  "room_tone_dbfs": -43.5,
+  "sources": {
+    "char_a": "./audio/char_a.mp3",
+    "char_b": "./audio/char_b.mp3"
+  },
+  "clips": [
+    {
+      "_comment": "Beat 1: Character A opening line",
+      "speaker": "char_a",
+      "src_start": 0.15,
+      "src_end": 2.35,
+      "at": 0.08,
+      "fade": 0.015
+    },
+    {
+      "_comment": "Beat 2: Character B quick reply (~0.10s gap)",
+      "speaker": "char_b",
+      "src_start": 0.12,
+      "src_end": 2.28,
+      "at": 2.38,
+      "fade": 0.015
+    },
+    {
+      "_comment": "Beat 3: Character A escalated realization",
+      "speaker": "char_a",
+      "src_start": 2.50,
+      "src_end": 4.95,
+      "at": 4.66,
+      "fade": 0.015
+    },
+    {
+      "_comment": "Beat 4: 1.5s pre-punchline silent pause -> Character B deadpan punchline",
+      "speaker": "char_b",
+      "src_start": 2.45,
+      "src_end": 4.30,
+      "at": 8.61,
+      "fade": 0.012
+    }
+  ],
+  "foley": "auto",
+  "_foley_note": "Set 'foley': 'auto' with --project timeline.json, or pass an explicit list to override.",
+  "extra_foley": [
+    {
+      "_comment": "Optional extra manual stings merged on top of auto-foley",
+      "type": "whoosh",
+      "at": 10.42
+    }
+  ]
+}
