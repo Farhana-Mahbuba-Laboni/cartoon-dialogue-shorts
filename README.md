@@ -8,7 +8,7 @@ Built to run **standalone via CLI** or natively inside **Antigravity / coding-ag
 
 ## Demo
 
-<!-- Drag and drop demo .mp4 here on GitHub -->
+https://github.com/user-attachments/assets/f29a7dcf-2854-4f02-b001-f017e9074da2
 
 ---
 
