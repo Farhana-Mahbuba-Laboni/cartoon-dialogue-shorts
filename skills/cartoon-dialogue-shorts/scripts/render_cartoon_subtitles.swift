@@ -5,7 +5,7 @@ import Foundation
 // Dedicated 2D cartoon word-by-word karaoke subtitle renderer (isolated from workspace UX pipeline)
 let args = CommandLine.arguments
 guard args.count >= 6 else {
-    fputs("Usage: render_cartoon_subtitles <subs_json> <out_dir> <total_frames> <fps> <bottom_y>\n", stderr)
+    fputs("Usage: render_cartoon_subtitles <subs_json> <out_dir> <total_frames> <fps> <bottom_y> [karaoke|plan3]\n", stderr)
     exit(1)
 }
 
@@ -14,6 +14,8 @@ let outDir = args[2]
 let totalFrames = Int(args[3]) ?? 572
 let fps = Double(args[4]) ?? 30.0
 let anchorBottomY = CGFloat(Double(args[5]) ?? 435.0)
+let subStyle = (args.count >= 7 ? args[6] : "karaoke").lowercased()
+let isPlan3Style = (subStyle == "plan3")
 
 struct WordToken: Decodable {
     let text: String
@@ -50,6 +52,10 @@ let charCActiveColor = NSColor(calibratedRed: 152.0/255.0, green: 216.0/255.0, b
 let blackColor = NSColor.black
 
 func speakerPalette(_ spk: String?) -> (NSColor, NSColor) {
+    if isPlan3Style {
+        let crispWhite = NSColor(calibratedRed: 252.0/255.0, green: 252.0/255.0, blue: 252.0/255.0, alpha: 1.0)
+        return (crispWhite, crispWhite)
+    }
     switch (spk ?? "").lowercased() {
     case "char_b", "speaker_b", "b", "2": return (charBBaseColor, charBActiveColor)
     case "char_c", "speaker_c", "c", "3": return (charCBaseColor, charCActiveColor)
@@ -102,7 +108,7 @@ func drawCardImage(card: SubCard?, activeCoords: (Int, Int)?) -> CGImage {
 
         let strokeAttr = NSMutableAttributedString(attributedString: fullAttr)
         let fullRange = NSRange(location: 0, length: strokeAttr.length)
-        strokeAttr.addAttribute(.strokeWidth, value: 19.0, range: fullRange)
+        strokeAttr.addAttribute(.strokeWidth, value: isPlan3Style ? 22.0 : 19.0, range: fullRange)
         strokeAttr.addAttribute(.strokeColor, value: blackColor, range: fullRange)
 
         let ctFillLine = CTLineCreateWithAttributedString(fullAttr)
@@ -139,11 +145,13 @@ for f in 0..<totalFrames {
     for (cIdx, card) in cards.enumerated() {
         if t >= card.start && t < card.end {
             var active: (Int, Int)? = nil
-            outer: for (lIdx, tokens) in card.lines.enumerated() {
-                for (tIdx, tok) in tokens.enumerated() {
-                    if let ws = tok.start, let we = tok.end, t >= ws && t < we {
-                        active = (lIdx, tIdx)
-                        break outer
+            if !isPlan3Style {
+                outer: for (lIdx, tokens) in card.lines.enumerated() {
+                    for (tIdx, tok) in tokens.enumerated() {
+                        if let ws = tok.start, let we = tok.end, t >= ws && t < we {
+                            active = (lIdx, tIdx)
+                            break outer
+                        }
                     }
                 }
             }

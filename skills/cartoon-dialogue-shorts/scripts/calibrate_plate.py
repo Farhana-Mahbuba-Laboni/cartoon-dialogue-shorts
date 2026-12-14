@@ -17,10 +17,15 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 
-def find_solid_dot_eyes(arr, lum):
+def find_solid_dot_eyes(arr, lum, roi="full"):
     h, w, _ = arr.shape
     y_min, y_max = int(0.20 * h), int(0.72 * h)
-    x_min, x_max = int(0.12 * w), int(0.88 * w)
+    if roi == "left":
+        x_min, x_max = int(0.08 * w), int(0.52 * w)
+    elif roi == "right":
+        x_min, x_max = int(0.48 * w), int(0.92 * w)
+    else:
+        x_min, x_max = int(0.12 * w), int(0.88 * w)
 
     # Solid dark oval dot eyes are dark ink blobs with high solidity (excludes hollow glasses/hair lines)
     dark = np.zeros((h, w), dtype=bool)
@@ -31,7 +36,7 @@ def find_solid_dot_eyes(arr, lum):
     def extract_candidates(mask_bin):
         lbl, n = ndimage.label(mask_bin)
         cands = []
-        min_area = max(40, int(0.00018 * w * h))
+        min_area = max(40, int(0.00007 * w * h))
         max_area = int(0.008 * w * h)
         for idx in range(1, n + 1):
             ys, xs = np.where(lbl == idx)
@@ -122,18 +127,22 @@ def detect_mouth(arr, lum, eye_l, eye_r):
     cx_mid = (eye_l["cx"] + eye_r["cx"]) * 0.5
     eye_y = (eye_l["cy"] + eye_r["cy"]) * 0.5
 
-    # Tightly below nose (~0.5*d) and safely above chin/resting hands (~1.36*d)
-    rx0 = max(0, int(round(cx_mid - 0.44 * d)))
-    rx1 = min(w, int(round(cx_mid + 0.44 * d)))
-    ry0 = max(0, int(round(eye_y + 0.85 * d)))
-    ry1 = min(h, int(round(eye_y + 1.36 * d)))
+    # Capture high & low mouths safely below nose (~0.68*d) and above chin outline (~1.30*d)
+    rx0 = max(0, int(round(cx_mid - 0.50 * d)))
+    rx1 = min(w, int(round(cx_mid + 0.50 * d)))
+    ry0 = max(0, int(round(eye_y + 0.68 * d)))
+    ry1 = min(h, int(round(eye_y + 1.30 * d)))
 
+    roi_rgb = arr[ry0:ry1, rx0:rx1]
     roi_lum = lum[ry0:ry1, rx0:rx1]
-    skin_xy = pick_clean_skin_xy(arr, lum, cx_mid, eye_y + 0.72 * d, search_r=10)
+    skin_xy = pick_clean_skin_xy(arr, lum, cx_mid, eye_y + 0.62 * d, search_r=10)
     skin_lum = lum[skin_xy[1], skin_xy[0]]
 
-    # Mouth pixels are noticeably darker than surrounding skin (ink line or open maroon mouth)
-    mouth_mask = (skin_lum - roi_lum) > 35.0
+    # Include both dark ink / open interior AND white teeth so open-grin corners never clip
+    sat = roi_rgb.max(axis=2) - roi_rgb.min(axis=2)
+    teeth_mask = (roi_lum - skin_lum > 18.0) & (roi_lum > 220.0) & (sat < 38.0)
+    dark_mask = (skin_lum - roi_lum) > 35.0
+    mouth_mask = ndimage.binary_closing(dark_mask | teeth_mask, structure=np.ones((3, 5)))
     lbl, n = ndimage.label(mouth_mask)
     best_comp = None
     best_score = -1e9
@@ -146,26 +155,38 @@ def detect_mouth(arr, lum, eye_l, eye_r):
         mcx, mcy = (mx0 + mx1) * 0.5, (my0 + my1) * 0.5
         mw, mh = mx1 - mx0 + 1, my1 - my0 + 1
         # Reject chin/hand lines touching bottom of ROI or overly wide curves
-        if my1 >= ry1 - 1 and my0 > eye_y + 1.25 * d:
+        if my1 >= ry1 - 1 and my0 > eye_y + 1.18 * d:
             continue
-        if mw > 0.65 * d:
+        if mw > 0.92 * d:
             continue
+        # Ink lip lines have strong dark contrast (>65 lum drop) vs faint chin shadows (~35-48 drop)
+        comp_lums = roi_lum[ys, xs]
+        contrast = max(0.0, float(skin_lum - np.percentile(comp_lums, 10)))
         dist_x = abs(mcx - cx_mid) / max(1.0, d)
-        dist_y = abs(mcy - (eye_y + 1.09 * d)) / max(1.0, d)
-        sc = min(mw, 0.45 * d) * 1.5 - dist_x * 65.0 - dist_y * 120.0 - max(0, mh - 0.35 * d) * 3.0
+        dist_y = abs(mcy - (eye_y + 0.96 * d)) / max(1.0, d)
+        # Penalize tiny low-contrast blobs sitting low (typical chin-shadow dimple)
+        shadow_pen = 120.0 if (contrast < 55.0 and mcy > eye_y + 1.08 * d) else 0.0
+        sc = (
+            min(mw, 0.75 * d) * 1.4
+            + min(contrast, 105.0) * 1.5
+            - dist_x * 65.0
+            - dist_y * 95.0
+            - shadow_pen
+            - max(0, mh - 0.38 * d) * 3.0
+        )
         if sc > best_score:
             best_score = sc
             best_comp = (mx0, my0, mx1, my1, mcx, mcy)
 
     if best_comp is None:
-        mx, my = int(round(cx_mid)), int(round(eye_y + 1.10 * d))
+        mx, my = int(round(cx_mid)), int(round(eye_y + 1.00 * d))
         pad_x, pad_y = max(18, int(round(0.32 * d))), max(9, int(round(0.15 * d)))
         box = [mx - pad_x, my - pad_y, mx + pad_x, my + pad_y]
         center = [mx, my]
     else:
         mx0, my0, mx1, my1, mcx, mcy = best_comp
-        pad_x = max(12, int(round(0.20 * d)))
-        pad_y = max(8, int(round(0.13 * d)))
+        pad_x = max(14, int(round(0.24 * d)))
+        pad_y = max(9, int(round(0.15 * d)))
         box = [mx0 - pad_x, my0 - pad_y, mx1 + pad_x, my1 + pad_y]
         center = [int(round(mcx)), int(round(mcy))]
 
@@ -241,12 +262,12 @@ def detect_brows(arr, lum, eye_l, eye_r):
         }
 
 
-def calibrate_image(image_path):
+def calibrate_image(image_path, roi="full"):
     img = Image.open(image_path).convert("RGB")
     arr = np.array(img, dtype=np.int32)
     lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
 
-    eye_l, eye_r = find_solid_dot_eyes(arr, lum)
+    eye_l, eye_r = find_solid_dot_eyes(arr, lum, roi=roi)
     d = eye_r["cx"] - eye_l["cx"]
     pad_x = max(2, int(round(0.05 * d)))
     pad_y_top = max(2, int(round(0.04 * d)))
@@ -305,7 +326,7 @@ def draw_preview(img, plate_entry, eyes, brow_info, out_path):
     else:
         d.rectangle(brow_info["suggested_cel_brow_box"], outline=(220, 60, 255), width=2)
 
-    # Crop tightly around face (with generous margin) & upscale 2x for crisp inspection
+    # Crop tightly around face (with generous margin) & show [Annotated Boxes | Simulated Blink] side-by-side
     inter = eye_r["cx"] - eye_l["cx"]
     cx = (eye_l["cx"] + eye_r["cx"]) * 0.5
     cy = (eye_l["cy"] + eye_r["cy"]) * 0.5
@@ -313,9 +334,18 @@ def draw_preview(img, plate_entry, eyes, brow_info, out_path):
     cw1 = min(img.width, int(round(cx + 2.2 * inter)))
     ch0 = max(0, int(round(cy - 1.8 * inter)))
     ch1 = min(img.height, int(round(cy + 2.4 * inter)))
-    face_zoom = vis.crop((cw0, ch0, cw1, ch1)).resize(((cw1 - cw0) * 2, (ch1 - ch0) * 2), Image.Resampling.NEAREST)
+    zw, zh = (cw1 - cw0) * 2, (ch1 - ch0) * 2
+    face_zoom = vis.crop((cw0, ch0, cw1, ch1)).resize((zw, zh), Image.Resampling.NEAREST)
+
+    # Render simulated synthetic blink beside calibration boxes so ink/tint mismatches show before rendering
+    from render_cartoon_short import apply_synthetic_blink
+    sim_blink = apply_synthetic_blink(img, plate_entry["eye_specs"])
+    blink_zoom = sim_blink.crop((cw0, ch0, cw1, ch1)).resize((zw, zh), Image.Resampling.NEAREST)
+    combined = Image.new("RGB", (zw * 2, zh))
+    combined.paste(face_zoom, (0, 0))
+    combined.paste(blink_zoom, (zw, 0))
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
-    face_zoom.save(out_path, quality=95)
+    combined.save(out_path, quality=95)
 
 
 def main():
@@ -325,15 +355,19 @@ def main():
     ap.add_argument("--preview", required=True, help="Output JPEG verification preview path")
     ap.add_argument("--out-json", help="Optional path to save plate JSON entry")
     ap.add_argument("--register", help="Optional project.json to update with this calibrated plate")
+    ap.add_argument("--roi", choices=["full", "left", "right"], default="full", help="Horizontal search region for multi-character scenes")
     args = ap.parse_args()
 
-    img, entry, eyes, brow_info = calibrate_image(args.image)
+    img, entry, eyes, brow_info = calibrate_image(args.image, roi=args.roi)
     draw_preview(img, entry, eyes, brow_info, args.preview)
 
     if args.register:
         proj_dir = os.path.dirname(os.path.abspath(args.register))
-        with open(args.register) as f:
-            proj = json.load(f)
+        if os.path.exists(args.register):
+            with open(args.register) as f:
+                proj = json.load(f)
+        else:
+            proj = {"plates": {}}
         rel_img = os.path.relpath(os.path.abspath(args.image), proj_dir)
         reg_entry = {k: v for k, v in entry.items() if not k.startswith("_")}
         reg_entry["image"] = rel_img if not rel_img.startswith("..") else os.path.abspath(args.image)

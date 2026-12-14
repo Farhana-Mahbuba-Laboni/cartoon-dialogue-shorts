@@ -1,11 +1,11 @@
 {
   "name": "cartoon-dialogue-shorts",
   "displayName": "2D Cartoon Dialogue Shorts",
-  "version": "1.0.0",
-  "description": "Production workflow and strict animation rules for 2D flat-shaded webtoon dialogue Shorts/Reels (1080x1920, 30 fps) with locked torso facial animation, natural lip-sync, escalating push-ins, diagonal split-screens, and speaker color-coded karaoke captions. Completely separate from hand-drawn ink/watercolor UX videos.",
+  "version": "2.0.0",
+  "description": "Production workflow and animation engine for 2D matte tapered-ink webtoon dialogue Shorts/Reels (1080x1920, 30 fps) with Tahoma2D Rhubarb phonetic lip-sync, independent partner blinks, snap-hold push-ins, comic FX, optional post-scene end-cards, 48 kHz foley mixing, and CoreText captions.",
   "suggestedPrompts": [
     "Animate a 2D cartoon dialogue Short for Character A and Character B using these voice tracks",
-    "Write a two-character comedy voice script and karaoke captions for Character A and Character B",
-    "Render a 1080x1920 lip-synced cartoon skit with diagonal split-screen climax and foley"
+    "Write a two-character comedy voice script with inline delivery tags and captions",
+    "Render a 1080x1920 lip-synced cartoon skit with comic FX, foley, and an optional lesson end-card"
   ]
 }

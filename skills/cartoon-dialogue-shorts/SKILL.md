@@ -1,58 +1,64 @@
 ---
 name: cartoon-dialogue-shorts
 description: >-
-  Fast declarative pipeline for 2D flat-shaded webtoon dialogue Shorts/Reels
-  (1080x1920, 30 fps) with locked-torso facial animation, silence-gated 6-shape
-  lip-sync, dynamic brows, escalating 3.5% push-ins, split-screen climaxes,
-  48 kHz foley audio, and speaker color-coded karaoke captions.
+  Fast declarative pipeline for 2D webtoon dialogue Shorts/Reels (1080x1920,
+  30 fps) preserving tapered-ink matte digital cel art, Tahoma2D Rhubarb
+  phonetic lip-sync, clean shifting expressions, off-beat primary & partner
+  blinks, snap-hold push-ins, 48 kHz foley audio, and CoreText captions.
+  Separate from hand-drawn watercolor explainer workflows.
 ---
 
 # 2D Cartoon Dialogue Shorts (Fast Workflow)
 
-> **Workspace Hygiene:** Save rendered `.mp4`/`.wav` media and preview frames outside your source directory (e.g., `/tmp` or an `output/` directory ignored by `.gitignore`).
+> **Isolation & Clean Workspace:** Keep separate from hand-drawn ink/watercolor explainer pipelines. Save generated `.mp4`/`.wav`/previews in an artifact directory or `/tmp`. Reuse `references/prompt_template.md`, `templates/project_template.json`, and `templates/audio_mix_template.json`.
 
 ## Fast 4-Step Execution
 
-### Step 0 — Voice Script Formatting (TTS-Ready)
-Deliver separate per-character lines (`Character A`, `Character B`, etc.) using inline `[tone, delivery]` bracket tags on consecutive lines with **no blank line gaps**, e.g.:
-`[puzzled, conversational] Line one here.`
-`[ice cold, flat, quiet] Punchline here.`
+### Step 0 — Script & Mode Setup
+Pick either workflow:
+- **Regular Skit Mode:** Dialogue short ending cleanly on the final comedy or reaction beat.
+- **End-Card / Explainer Mode (optional):** Same dialogue scene, followed by an illustrated `9:16` summary/lesson end-card (`force_closed: true`) paired with an outro SFX or song clip (`extra_foley` `type: "file"` in `audio_mix.json`).
 
-### Step 1 — Prep Character Plates & Auto-Calibrate (Mandatory)
-- Preserve each character's **exact signature outfit** across shots (unless explicitly changed) and instruct attaching the user's **master dot-eye character reference sheet** when prompting image generation.
-- Prompt **above-waist (`waist-up`/`chest-up`)**, front or gentle `3/4` angle, neutral closed-line mouth, static clean background, zero 3D shading. Every prompt **MUST** explicitly include:
-  `"Minimalist 2D webtoon style with flat shading and clean dark-brown ink outlines. Eyes are simple, solid dark-brown vertical oval dots ONLY—strictly no white sclera, no eyeballs, no pupils, no highlights, no bottom eyelid lines, and no eyelashes."`
-- **Ban Eye-Direction Phrases:** NEVER use `"glaring sideways"`, `"looking left"`, `"looking right"`, `"side-eye"`, or `"rolling eyes"` (they trigger white sclera). Express attitude via **eyebrows, head angle, and mouth** (e.g., `"facing forward, furrowed angled eyebrows, deadpan flat closed-line mouth, subtle annoyed head tilt"`).
-- **Mandatory Calibration Gate:** Whenever any new character image is provided that is not yet in `timeline.json`, run `calibrate_plate.py` BEFORE rendering, visually inspect the preview image via `read_file` to verify colored bounding boxes (`cyan` eyes, `green` mouth, `orange/magenta` brows) align cleanly, and register the plate:
+Deliver voice scripts **together in dialogue order as ONE combined block** using speaker labels + inline `[tone, delivery]` bracket tags on consecutive lines with **no blank line gaps**:
+```text
+Character A: [puzzled, conversational] Wait, seriously?
+Character B: [deadpan, flat, quiet] Completely serious.
+```
+
+### Step 1 — Prep Art, Sequential Poses & Auto-Calibrate Plates (Mandatory)
+- Attach your character reference sheets (`<character_a_sheet.png>`, `<character_b_sheet.png>`) and follow the matte tapered-ink + solid dot-eye prompt header in `references/prompt_template.md` (`clean_cel` stays **OFF** by default so ink taper stays natural).
+- **Multi-Pose Sequential Movement (`Pose A -> Pose B -> Pose C`):** Never slice/rotate cutout limbs or alpha-crossfade moving hands/props (`crossfade_dur` disabled). Generate sequential Pose-to-Pose plates sharing the locked camera & background so characters move naturally with `0 px` ghosting.
+- **Conversational Head Turns & Shared-Seat Framing:** Prompt **3/4 head turns toward the partner** via head/chin rotation (`"turns head 3/4 toward Character B on the right"`), never eye-direction words (`"looking left/right"`, `"side-eye"`, `"rolling eyes"`) that cause white sclera. On shared seats/tables, include **BOTH characters together in the `3:4` plate** so tight focus crops (`~1.42x–1.60x`) show the speaker with their partner beside them and allow independent partner blinking (`secondary_eye_specs` + `secondary_blink_times`).
+- Run `upscale_comic_plate.py` on heavily zoomed low-res plates (`< 750px` wide) and use `make_title_card.py` for halftone time-skip cards (`"TWO WEEKS LATER..."`).
+- **Mandatory Calibration & Mouth-Sanity Gate:** Run `calibrate_plate.py` (`--roi left` / `--roi right` on shared 2-character plates so both speaker and listener get calibrated!) on every new plate, then inspect **both** the face+blink preview AND exact zoomed mouth box/center (`read_file`):
 ```bash
 python3 <skill_dir>/scripts/calibrate_plate.py \
   --image <plate.jpg> --name <plate_id> \
-  --preview /tmp/<plate_id>_calib.jpg --register timeline.json
+  --preview /tmp/<plate_id>_calib.jpg --register project.json
 ```
 
 ### Step 2 — Mix `48 kHz` Audio & Extract Speech Windows
-Create a minimal `audio_mix.json` (`sources`, `clips`, `duration_sec`, optional `"scene"`: `"living_room"` [default] | `"office"` | `"cafe"` | `"outdoor"` at `-43.5 dBFS`, optional `"foley": "auto"` or manual list override / `"extra_foley"`) and run with `--project timeline.json`:
+Create `audio_mix.json` (`sources`, `clips`, `duration_sec`, `"scene"`: `"living_room"` | `"office"` | `"cafe"` | `"outdoor"`, optional `"foley": "auto"` / `"extra_foley"`) and run with `--project project.json`:
 ```bash
 python3 <skill_dir>/scripts/mix_cartoon_audio.py \
   --config audio_mix.json \
-  --project timeline.json \
+  --project project.json \
   --out /tmp/dialogue_48k.wav \
   --speech-out /tmp/speech_windows.json
 ```
-*Produces broadcast `-16 LUFS` `48 kHz` mono WAV + continuous procedural scene ambience (`-38 dBFS`) + auto-timed foley (`whoosh` before `zoom>=1.14`, `mug_clink` on `"mug"` plates or `"foley_cue": "mug_clink"`, `tension_pad` across escalation up to pause, `vein_pop_drop` at `vein_fx.start`, `sub_thump` at `split_climax.start`) + acoustic `speech_windows.json` measured on dry speech BEFORE foley.*
 
-### Step 3 — Render `1080×1920` Video from Declarative `timeline.json`
-Write `subtitles.json` (`speaker`: `"char_a"` | `"char_b"` | `"char_c"`) and `timeline.json` (see `examples/timeline.json`), then run:
+### Step 3 — Render `1080×1920` Video (`render_cartoon_short.py`)
+Configure `project.json` with:
+- `"subtitle_style": "plan3"` (bold white `#FCFCFC` with crisp black outline) or `"karaoke"` (speaker-coded `char_a` / `char_b` / `char_c` word highlights), with `"subtitle_bottom_y": 1480.0`
+- `"ease": "snap_hold"` (`0.14s` forward ease-out settle + hold, `zoom_end >= zoom_start` for punch-ins, or `"ease_out_hold"` for wide reveal beats)
+- Locked body (`0 px` cutout drift), `expr_variants` / `cel_brow_swaps`, `comic_fx` (`sigh_puff`, `exclaim`, `gloom_lines`), `"sweat_fx"` / `"vein_fx"`, and off-beat `blink_times` + `secondary_blink_times`
+- Phonetic `rhubarb` lip-sync (`X, M, S, E, A` with `1`-frame `"M"` anticipation + `1 px` jaw drop on `"A"` when `sc >= 0.70`, `O <= 5%`, clamped `t <= last_word_end + 0.03s`)
+
+Run:
 ```bash
 python3 <skill_dir>/scripts/render_cartoon_short.py \
-  --config timeline.json \
+  --config project.json \
   --output /tmp/short_final.mp4 \
   --previews /tmp/previews
 ```
-`render_cartoon_short.py` automatically handles:
-- `0 px` locked body/torso/hair/background (zero tilting/warping)
-- Acoustic + word-clamped silence-gated 6-viseme lip-sync (`X, M, S, E, A, O` with `O <= 5%`, `t <= last_word_end + 0.03s`, `0` silent/tail leaks)
-- Dynamic brow acting (open-forehead shift or lower-bangs cel furrow swap) + `2–3` frame `4x` closed-line blinks
-- Frame-accurate cuts, `12–15%` punch-in escalation per repeat cut, continuous `3.5%` push-in (`zoom_end >= zoom_start` strictly — **never zoom out** on any beat or wide reveal; use static `1.00x` or `1.00x -> 1.035x`), diagonal split-screen climax + `4x` anger vein / shock sparks
-- Swift CoreText karaoke subtitle compilation & compositing (`render_cartoon_subtitles.swift`, `bottom_y = 430.0`, no capsule)
-- Built-in `ffprobe` + preview JPEG extraction at speech peaks, silent gaps, blinks, brows, and climax for visual inspection.
+Verify `0` silent mouth leaks, inspect `ffprobe` (`1080×1920`, `30 fps`, `48 kHz` AAC), inspect **`/tmp/previews/qa_blink_mouth_sheet.jpg`** (`X`, `BLINK`, and `A` across every active plate), and inspect keyframe preview JPEGs (`read_file`) before finalizing.

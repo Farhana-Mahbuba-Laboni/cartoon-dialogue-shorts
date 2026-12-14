@@ -129,6 +129,43 @@ def synth_mug_clink(dur=0.16, amp=0.10):
     return sig / (np.max(np.abs(sig)) + 1e-6) * amp
 
 
+def synth_coffee_sip(rng, dur=0.56, amp=0.16):
+    """Organic coffee/tea sip: soft turbulent slurp intake + gentle mouth swallow."""
+    n = int(round(dur * SR))
+    t = np.arange(n, dtype=np.float32) / float(SR)
+    sip_end = int(round(min(dur * 0.72, 0.40) * SR))
+    sig = np.zeros(n, dtype=np.float32)
+    if sip_end > 64:
+        noise = rng.normal(0.0, 1.0, sip_end).astype(np.float32)
+        lo = sosfiltfilt(butter(2, [450, 1450], btype="bandpass", fs=SR, output="sos"), noise)
+        hi = sosfiltfilt(butter(2, [1500, 3600], btype="bandpass", fs=SR, output="sos"), noise)
+        u = np.linspace(0.0, 1.0, sip_end, dtype=np.float32)
+        # Rising pitch-sweep texture during intake + micro liquid flutter
+        flutter = 0.62 + 0.38 * np.sin(2.0 * np.pi * 36.0 * t[:sip_end]) * np.cos(2.0 * np.pi * 19.0 * t[:sip_end])
+        env_in = (np.maximum(0.0, np.sin(np.pi * u)) ** 0.75) * flutter
+        slurp = ((1.0 - 0.65 * u) * lo + (0.35 + 0.65 * u) * hi) * env_in
+        sig[:sip_end] += slurp / (np.max(np.abs(slurp)) + 1e-6) * 0.85
+    # Gentle lip-part / muted gulp tail
+    gulp_t0 = int(round(min(dur * 0.68, 0.38) * SR))
+    if gulp_t0 < n - 32:
+        tg = np.arange(n - gulp_t0, dtype=np.float32) / float(SR)
+        gulp = np.sin(2.0 * np.pi * (230.0 * np.exp(-24.0 * tg) + 95.0) * tg) * np.exp(-18.0 * tg)
+        gulp[: min(40, len(gulp))] *= np.linspace(0.0, 1.0, min(40, len(gulp)), dtype=np.float32)
+        sig[gulp_t0:] += gulp * 0.28
+    return sig / (np.max(np.abs(sig)) + 1e-6) * amp
+
+
+def synth_remote_click(rng, dur=0.035, amp=0.18):
+    """Fallback dry non-tonal mechanical switch click (prefer real recorded file clips when available)."""
+    n = int(round(dur * SR))
+    t = np.arange(n, dtype=np.float32) / float(SR)
+    noise = rng.normal(0.0, 1.0, n).astype(np.float32)
+    snap = sosfiltfilt(butter(2, [1400, 5600], btype="bandpass", fs=SR, output="sos"), noise) * np.exp(-260.0 * t)
+    sig = snap / (np.max(np.abs(snap)) + 1e-6)
+    sig[: min(12, n)] *= np.linspace(0.0, 1.0, min(12, n), dtype=np.float32)
+    return sig * amp
+
+
 def synth_pop_sting(f0=520, f1=960, dur=0.08, amp=0.12):
     n = int(round(dur * SR))
     t = np.linspace(0.0, dur, n, endpoint=False)
@@ -199,8 +236,8 @@ def auto_generate_foley(proj, speech_windows):
         b_start = float(beat["start"])
         zoom_start = float(beat.get("zoom_start", 1.0))
 
-        # 1. Whoosh 0.08s before punch-in cuts (skip t=0 opening frame)
-        if zoom_start >= 1.14 and b_start > 0.1:
+        # 1. Whoosh 0.08s before hard punch-in cuts (skip t=0 opening frame and same-shot pose continuations)
+        if zoom_start >= 1.14 and b_start > 0.1 and float(beat.get("crossfade_dur", 0.0)) == 0.0 and not beat.get("same_shot", False):
             events.append({"type": "whoosh", "at": round(max(0.0, b_start - 0.08), 3)})
 
         # 2. Mug clink at the start of any prop mug beat
@@ -307,6 +344,10 @@ def main():
                 add_at(mix, synth_whoosh(rng, fx.get("dur", 0.16), fx.get("f_hi", 1250), fx.get("amp", 0.09)), t0)
             elif kind == "mug_clink":
                 add_at(mix, synth_mug_clink(fx.get("dur", 0.16), fx.get("amp", 0.10)), t0)
+            elif kind == "coffee_sip":
+                add_at(mix, synth_coffee_sip(rng, fx.get("dur", 0.56), fx.get("amp", 0.16)), t0)
+            elif kind == "remote_click":
+                add_at(mix, synth_remote_click(rng, fx.get("dur", 0.075), fx.get("amp", 0.22)), t0)
             elif kind == "pop_sting":
                 add_at(mix, synth_pop_sting(fx.get("f0", 520), fx.get("f1", 960), fx.get("dur", 0.08), fx.get("amp", 0.12)), t0)
             elif kind == "vein_pop_drop":
@@ -315,6 +356,13 @@ def main():
                 add_at(mix, synth_sub_thump(fx.get("dur", 0.55), fx.get("f0", 114.0), fx.get("f1", 42.0), fx.get("amp", 0.42)), t0)
             elif kind == "tension_pad":
                 add_at(mix, synth_tension_pad(t0, float(fx["end"]), fx.get("amp", 0.026)), t0)
+            elif kind == "file":
+                fpath = fx["path"] if os.path.isabs(fx["path"]) else os.path.join(cfg_dir, fx["path"])
+                fwav = ensure_wav_48k(fpath, tmp)
+                farr = load_wav_mono(fwav)
+                fseg = extract_slice(farr, float(fx.get("src_start", 0.0)), float(fx.get("src_end", len(farr) / float(SR))), fade_sec=float(fx.get("fade", 0.03)))
+                pk = float(np.max(np.abs(fseg))) + 1e-9
+                add_at(mix, fseg / pk * float(fx.get("amp", 0.22)), t0)
 
         raw_wav = os.path.join(tmp, "raw_mix.wav")
         save_wav_mono(raw_wav, mix)

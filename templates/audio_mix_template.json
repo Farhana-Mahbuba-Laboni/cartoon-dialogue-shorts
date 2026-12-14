@@ -1,0 +1,28 @@
+{
+  "scene": "living_room",
+  "duration_sec": 22.0,
+  "sources": {
+    "vo": "/path/to/audio.mp3"
+  },
+  "clips": [
+    {
+      "speaker": "vo",
+      "src_start": 0.0,
+      "src_end": 2.0,
+      "at": 0.0,
+      "gain": 1.0
+    }
+  ],
+  "foley": "auto",
+  "extra_foley": [
+    {
+      "type": "file",
+      "path": "/path/to/outro_sfx_or_song.mp3",
+      "at": 18.5,
+      "src_start": 0.0,
+      "src_end": 3.5,
+      "fade": 0.18,
+      "amp": 0.28
+    }
+  ]
+}
