@@ -15,6 +15,7 @@ import collections
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -117,74 +118,126 @@ def apply_synthetic_blink(img, eye_specs, ink_rgb=(42, 28, 22)):
 
 
 def draw_webtoon_mouth_patch(kind, ink_rgb, scale_factor=1.0):
-    """Natural 2D webtoon mouth shapes (M press/smirk, S slit, E wide teeth+tongue, A open oval+teeth, O tucked oval)."""
+    """Natural 2D webtoon mouth shapes (M press, S soft teeth parting, H half-open cushion, E, A, O)."""
     SS = 4
     BW, BH = int(round(96 * SS)), int(round(64 * SS))
     c = Image.new("RGBA", (BW, BH), (0, 0, 0, 0))
     d = ImageDraw.Draw(c)
     cx, cy = BW // 2, BH // 2
     ink = (ink_rgb[0], ink_rgb[1], ink_rgb[2], 255)
-    maroon = (82, 49, 46, 255)
-    teeth = (238, 234, 228, 255)
-    tongue = (198, 128, 114, 255)
+    maroon = (86, 48, 46, 255)
+    teeth = (228, 220, 210, 255)
+    tongue = (194, 122, 110, 255)
     s = SS * scale_factor
-    sw = max(2, int(round(2.1 * s)))
+    sw = max(2, int(round(1.95 * s)))
 
     if kind == "M":
-        pts = [(cx - 12.0 * s, cy + 0.8 * s), (cx - 3.5 * s, cy - 0.5 * s), (cx + 4.5 * s, cy - 0.4 * s), (cx + 12.0 * s, cy + 1.0 * s)]
-        d.line(pts, fill=ink, width=sw, joint="curve")
+        pts = [(cx - 10.5 * s, cy + 0.6 * s), (cx - 3.5 * s, cy - 0.3 * s), (cx + 3.5 * s, cy - 0.2 * s), (cx + 10.5 * s, cy + 0.7 * s)]
+        d.line(pts, fill=ink, width=max(2, int(round(1.85 * s))), joint="curve")
     elif kind == "S":
-        d.rounded_rectangle([cx - 11.0 * s, cy - 1.7 * s, cx + 11.0 * s, cy + 1.9 * s], radius=max(2, int(round(1.8 * s))), fill=teeth, outline=ink, width=sw)
+        box = [cx - 9.8 * s, cy - 1.15 * s, cx + 9.8 * s, cy + 1.35 * s]
+        m = Image.new("L", (BW, BH), 0)
+        ImageDraw.Draw(m).rounded_rectangle(box, radius=max(2, int(round(1.2 * s))), fill=255)
+        fl = Image.new("RGBA", (BW, BH), (224, 214, 204, 255))
+        c = Image.alpha_composite(c, Image.composite(fl, Image.new("RGBA", (BW, BH), (0, 0, 0, 0)), m))
+        d = ImageDraw.Draw(c)
+        d.rounded_rectangle(box, radius=max(2, int(round(1.2 * s))), outline=ink, width=max(2, int(round(1.55 * s))))
+    elif kind == "H":
+        box = [cx - 9.6 * s, cy - 2.8 * s, cx + 9.6 * s, cy + 3.5 * s]
+        m = Image.new("L", (BW, BH), 0)
+        ImageDraw.Draw(m).ellipse(box, fill=255)
+        fl = Image.new("RGBA", (BW, BH), maroon)
+        ImageDraw.Draw(fl).ellipse([cx - 6.0 * s, cy + 0.6 * s, cx + 6.0 * s, cy + 4.4 * s], fill=tongue)
+        c = Image.alpha_composite(c, Image.composite(fl, Image.new("RGBA", (BW, BH), (0, 0, 0, 0)), m))
+        d = ImageDraw.Draw(c)
+        d.ellipse(box, outline=ink, width=sw)
     elif kind == "E":
-        box = [cx - 13.0 * s, cy - 4.2 * s, cx + 13.0 * s, cy + 5.2 * s]
+        box = [cx - 12.2 * s, cy - 3.8 * s, cx + 12.2 * s, cy + 4.8 * s]
         m = Image.new("L", (BW, BH), 0)
         ImageDraw.Draw(m).ellipse(box, fill=255)
         fl = Image.new("RGBA", (BW, BH), maroon)
         df = ImageDraw.Draw(fl)
-        df.rectangle([cx - 13.0 * s, cy - 4.5 * s, cx + 13.0 * s, cy - 1.2 * s], fill=teeth)
-        df.ellipse([cx - 8.2 * s, cy + 0.6 * s, cx + 8.2 * s, cy + 6.8 * s], fill=tongue)
+        df.rectangle([cx - 12.0 * s, cy - 4.2 * s, cx + 12.0 * s, cy - 1.3 * s], fill=teeth)
+        df.ellipse([cx - 7.8 * s, cy + 0.7 * s, cx + 7.8 * s, cy + 6.4 * s], fill=tongue)
         c = Image.alpha_composite(c, Image.composite(fl, Image.new("RGBA", (BW, BH), (0, 0, 0, 0)), m))
         d = ImageDraw.Draw(c)
         d.ellipse(box, outline=ink, width=sw)
     elif kind == "A":
-        box = [cx - 14.0 * s, cy - 6.2 * s, cx + 14.0 * s, cy + 8.6 * s]
+        box = [cx - 13.0 * s, cy - 5.4 * s, cx + 13.0 * s, cy + 7.6 * s]
         m = Image.new("L", (BW, BH), 0)
         ImageDraw.Draw(m).ellipse(box, fill=255)
         fl = Image.new("RGBA", (BW, BH), maroon)
         df = ImageDraw.Draw(fl)
-        df.ellipse([cx - 10.5 * s, cy - 7.0 * s, cx + 10.5 * s, cy - 2.0 * s], fill=teeth)
-        df.ellipse([cx - 9.0 * s, cy + 1.5 * s, cx + 9.0 * s, cy + 9.8 * s], fill=tongue)
+        df.ellipse([cx - 9.8 * s, cy - 6.2 * s, cx + 9.8 * s, cy - 1.8 * s], fill=teeth)
+        df.ellipse([cx - 8.5 * s, cy + 1.3 * s, cx + 8.5 * s, cy + 8.8 * s], fill=tongue)
         c = Image.alpha_composite(c, Image.composite(fl, Image.new("RGBA", (BW, BH), (0, 0, 0, 0)), m))
         d = ImageDraw.Draw(c)
         d.ellipse(box, outline=ink, width=sw)
     elif kind == "O":
-        box = [cx - 7.8 * s, cy - 4.4 * s, cx + 7.8 * s, cy + 4.8 * s]
+        box = [cx - 7.8 * s, cy - 4.5 * s, cx + 7.8 * s, cy + 4.8 * s]
         m = Image.new("L", (BW, BH), 0)
         ImageDraw.Draw(m).ellipse(box, fill=255)
         fl = Image.new("RGBA", (BW, BH), maroon)
-        ImageDraw.Draw(fl).ellipse([cx - 5.2 * s, cy + 1.0 * s, cx + 5.2 * s, cy + 5.6 * s], fill=tongue)
+        ImageDraw.Draw(fl).ellipse([cx - 5.0 * s, cy + 1.0 * s, cx + 5.0 * s, cy + 5.4 * s], fill=tongue)
         c = Image.alpha_composite(c, Image.composite(fl, Image.new("RGBA", (BW, BH), (0, 0, 0, 0)), m))
         d = ImageDraw.Draw(c)
         d.ellipse(box, outline=ink, width=sw)
     return c.resize((96, 64), Image.Resampling.LANCZOS)
 
 
+def _gradient_erase_box(src, box):
+    arr = np.array(src.convert("RGB"), dtype=np.float32)
+    bx0, by0, bx1, by1 = [int(round(v)) for v in box]
+    bx0, bx1 = max(2, bx0), min(arr.shape[1] - 3, bx1)
+    by0, by1 = max(4, by0), min(arr.shape[0] - 5, by1)
+    clean_arr = arr.copy()
+    for xx in range(bx0 - 2, bx1 + 3):
+        top_rgb = arr[by0 - 4:by0, xx].mean(axis=0)
+        bot_rgb = arr[by1 + 1:by1 + 5, xx].mean(axis=0)
+        h = max(1.0, float(by1 - by0 + 2))
+        for yy in range(by0 - 1, by1 + 2):
+            t = max(0.0, min(1.0, (yy - (by0 - 1)) / h))
+            clean_arr[yy, xx] = (1.0 - t) * top_rgb + t * bot_rgb
+    mask = Image.new("L", src.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((bx0, by0, bx1, by1), radius=6, fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(1.5))
+    return Image.composite(Image.fromarray(np.clip(clean_arr, 0, 255).astype(np.uint8)), src.convert("RGB"), mask).convert("RGBA")
+
+
 def build_mouth_variants(src, mouth_cfg, ink_rgb=(42, 28, 22)):
     variants = {"X": src}
     skin_rgb = src.getpixel(tuple(mouth_cfg["skin_xy"]))
     skin_lum = 0.299 * skin_rgb[0] + 0.587 * skin_rgb[1] + 0.114 * skin_rgb[2]
-    skin_layer = Image.new("RGB", src.size, skin_rgb)
-    mask = Image.new("L", src.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle(tuple(mouth_cfg["box"]), radius=6, fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(1.2))
-    blank = Image.composite(skin_layer, src, mask).convert("RGBA")
+    if "erase_poly" in mouth_cfg:
+        a = np.array(src.convert("RGB"))
+        lum = 0.299 * a[:, :, 0] + 0.587 * a[:, :, 1] + 0.114 * a[:, :, 2]
+        pm = Image.new("L", src.size, 0)
+        ImageDraw.Draw(pm).polygon([tuple(pt) for pt in mouth_cfg["erase_poly"]], fill=255)
+        ink_m = ((np.array(pm) > 128) & (lum < 218)).astype(np.uint8) * 255
+        ink_m = cv2.dilate(ink_m, np.ones((11, 11), np.uint8), iterations=1)
+        blank = Image.fromarray(cv2.inpaint(a, ink_m, 7, cv2.INPAINT_TELEA)).convert("RGBA")
+    elif mouth_cfg.get("gradient_erase", False):
+        blank = _gradient_erase_box(src, mouth_cfg["box"])
+    else:
+        skin_layer = Image.new("RGB", src.size, skin_rgb)
+        mask = Image.new("L", src.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle(tuple(mouth_cfg["box"]), radius=6, fill=255)
+        mask = mask.filter(ImageFilter.GaussianBlur(1.2))
+        blank = Image.composite(skin_layer, src, mask).convert("RGBA")
     mx, my = mouth_cfg["center"]
     sc = float(mouth_cfg.get("scale", 0.85))
-    for k in ("M", "S", "E", "A", "O"):
+    aspect_x = float(mouth_cfg.get("aspect_x", 1.0))
+    angle = float(mouth_cfg.get("angle", 0.0))
+    ax, ay = mouth_cfg.get("anchor_frac", [0.5, 0.5])
+    for k in ("M", "S", "H", "E", "A", "O"):
         patch = draw_webtoon_mouth_patch(k, ink_rgb=ink_rgb, scale_factor=sc)
+        if abs(aspect_x - 1.0) > 0.01:
+            patch = patch.resize((max(12, int(round(patch.width * aspect_x))), patch.height), Image.Resampling.LANCZOS)
+        if abs(angle) > 0.1:
+            patch = patch.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
         jaw_dy = 0 if sc < 0.70 else max(1, int(round(1.0 * sc))) if k == "A" else 0
         comp = blank.copy()
-        comp.paste(patch, (int(round(mx - 48)), int(round(my + jaw_dy - 32))), patch)
+        comp.paste(patch, (int(round(mx - patch.width * ax)), int(round(my + jaw_dy - patch.height * ay))), patch)
         variants[k] = comp.convert("RGB")
     # Never flash an open-tooth or wide-open artwork mouth during silent "X" micro-pauses
     if not mouth_cfg.get("force_raw_x", False):
@@ -348,7 +401,7 @@ def word_viseme_hint(word):
     v1 = _char_viseme(w[-1])
     if len(w) >= 2 and w[-1] in ("e", "s", "d") and w[-2] in "aeiou":
         v1 = _char_viseme(w[-2], w[-1])
-    if v0 == v1:
+    if v0 == v1 and w[-1] not in "aeiouy":
         v1 = "S" if v0 in ("A", "O") else "E"
     return (v0, v1)
 
@@ -390,6 +443,7 @@ def build_viseme_schedule(audio_wav, words_json, speech_windows, hum_windows, to
 
     card_spans = []
     dialog_parts = []
+    sub_words = []
     if subtitles_json and os.path.exists(subtitles_json):
         with open(subtitles_json) as f:
             cards = json.load(f)
@@ -398,15 +452,19 @@ def build_viseme_schedule(audio_wav, words_json, speech_windows, hum_windows, to
             for line in card.get("lines", []):
                 line_words = []
                 for tok in line:
-                    line_words.append(tok.get("text", ""))
-                    if tok.get("start") is not None:
-                        tok_starts.append(float(tok["start"]))
-                    if tok.get("end") is not None:
-                        tok_ends.append(float(tok["end"]))
+                    txt = tok.get("text", "")
+                    line_words.append(txt)
+                    if tok.get("start") is not None and tok.get("end") is not None:
+                        s0, e0 = float(tok["start"]), float(tok["end"])
+                        tok_starts.append(s0)
+                        tok_ends.append(e0)
+                        sub_words.append({"word": txt, "start": s0, "end": e0})
                 if line_words:
                     dialog_parts.append(" ".join(line_words))
             if tok_starts and tok_ends:
                 card_spans.append((float(card["start"]), float(card["end"]), min(tok_starts), max(tok_ends)))
+    if sub_words:
+        words = sub_words
 
     global_last_word_end = max([c[3] for c in card_spans] + [float(w["end"]) for w in words], default=None)
     rhubarb_cues = run_rhubarb_cues(audio_wav, " ".join(dialog_parts) if dialog_parts else None) if speech_windows else None
@@ -416,7 +474,13 @@ def build_viseme_schedule(audio_wav, words_json, speech_windows, hum_windows, to
     rc_idx = 0
     for f in range(total_frames):
         t = f / float(FPS)
-        in_sp = any(a <= t <= b for a, b in speech_windows)
+        c = int(round(t * sr))
+        seg = x[max(0, c - win_s): min(len(x), c + win_s)]
+        db = 20.0 * math.log10(float(np.sqrt(np.mean(seg ** 2) + 1e-12)) + 1e-9)
+
+        cur_w_win = any(float(w["start"]) - 0.015 <= t <= float(w["end"]) + 0.015 for w in words)
+        in_card_win = any(cs - 0.015 <= t <= ce + 0.015 for cs, ce, _, _ in card_spans)
+        in_sp = any(a <= t <= b for a, b in speech_windows) or (in_card_win and cur_w_win and db >= -31.5)
         in_word_window = True
         for cs, ce, w0, w1 in card_spans:
             if cs <= t <= ce and (t < w0 - 0.02 or t > w1 + 0.03):
@@ -424,10 +488,6 @@ def build_viseme_schedule(audio_wav, words_json, speech_windows, hum_windows, to
                 break
         if global_last_word_end is not None and t > global_last_word_end + 0.03:
             in_word_window = False
-
-        c = int(round(t * sr))
-        seg = x[max(0, c - win_s): min(len(x), c + win_s)]
-        db = 20.0 * math.log10(float(np.sqrt(np.mean(seg ** 2) + 1e-12)) + 1e-9)
 
         if not in_sp or not in_word_window or db < -34.0:
             visemes.append("X")
@@ -455,28 +515,61 @@ def build_viseme_schedule(audio_wav, words_json, speech_windows, hum_windows, to
         cur_w = next((w for w in words if w["start"] - 0.01 <= t <= w["end"]), None)
         if cur_w is not None:
             p = (t - cur_w["start"]) / max(0.06, cur_w["end"] - cur_w["start"])
-            v0, v1 = word_viseme_hint(cur_w["word"])
-            hint = v0 if p < 0.50 else v1
+            w_clean = re.sub(r"[^a-z]", "", cur_w["word"].lower())
+            if len(w_clean) >= 5:
+                vowels = [(idx, _char_viseme(ch, w_clean[idx + 1] if idx + 1 < len(w_clean) else "")) for idx, ch in enumerate(w_clean) if ch in "aeiouy"]
+                if len(vowels) >= 2:
+                    v0 = vowels[0][1]
+                    v_mid = vowels[min(len(vowels) - 1, 1)][1]
+                    v1 = vowels[-1][1] if w_clean[-1] in "aeiouyw" else ("M" if w_clean[-1] in "mbp" else "S")
+                    if v_mid == v0 and v0 in ("A", "E", "O"):
+                        v_mid = "H"
+                    if any(ch_m in "mbp" for ch_m in w_clean[1:-1]) and 0.31 <= p <= 0.43:
+                        hint = "M"
+                    else:
+                        hint = v0 if p < 0.34 else (v_mid if p < 0.78 else v1)
+                else:
+                    v0, v1 = word_viseme_hint(cur_w["word"])
+                    hint = v0 if p < 0.65 else v1
+            else:
+                v0, v1 = word_viseme_hint(cur_w["word"])
+                wdur = float(cur_w["end"]) - float(cur_w["start"])
+                if wdur >= 0.42 and v0 == "O":
+                    hint = "H" if p < 0.14 else ("E" if p < 0.30 else ("O" if p < 0.76 else "H"))
+                elif wdur >= 0.35 and v0 in ("A", "E"):
+                    hint = "H" if (p < 0.16 or p >= 0.78) else v0
+                else:
+                    hint = v0 if p < 0.65 else v1
         else:
-            hint = "S"
+            hint = "H" if db > -18.0 else "S"
 
         if db < -29.0:
             code = "S" if hint not in ("M", "O") else hint
-        elif db > -17.5:
-            code = "A" if hint != "O" else "E"
+        elif db > -9.5:
+            code = "A" if hint not in ("O", "M") else hint
+        elif db > -24.0 and hint == "S":
+            code = "H"
         else:
             code = hint
         visemes.append(code)
 
-    # Bridge brief <=2 frame consonant closures mid-phrase to "M" so raw "X" base plates never twitch mid-word
-    for f in range(1, total_frames - 2):
-        t = f / float(FPS)
-        if silent_flags[f] and any(a <= t <= b for a, b in speech_windows):
-            if not silent_flags[f - 1] and (not silent_flags[f + 1] or not silent_flags[f + 2]):
-                has_w = any(float(w["start"]) - 0.02 <= t <= float(w["end"]) + 0.02 for w in words)
-                if has_w:
-                    silent_flags[f] = False
-                    visemes[f] = "M"
+    # Bridge brief <=4 frame (~133ms) mid-phrase consonant closures inside a subtitle word span
+    i = 0
+    while i < total_frames:
+        if silent_flags[i]:
+            j = i
+            while j < total_frames and silent_flags[j]:
+                j += 1
+            if 0 < i and j < total_frames and (j - i) <= 4:
+                t_mid = ((i + j) * 0.5) / float(FPS)
+                in_card = any(w0 <= t_mid <= w1 for _, _, w0, w1 in card_spans)
+                if in_card:
+                    for k in range(i, j):
+                        silent_flags[k] = False
+                        visemes[k] = "S" if (j - i) >= 2 else "H"
+            i = j
+        else:
+            i += 1
 
     sm = list(visemes)
     i = 0
@@ -493,10 +586,12 @@ def build_viseme_schedule(audio_wav, words_json, speech_windows, hum_windows, to
                 sm[k] = sm[i - 1]
         i = j
 
-    # 1-frame M anticipation cushion when bursting directly from silence X into wide A
+    # Smooth jaw ease-in / ease-out via half-open "H" cushion (no harsh X->A or M->A pops)
     for f in range(1, total_frames - 1):
-        if not silent_flags[f] and silent_flags[f - 1] and sm[f] == "A" and not silent_flags[f + 1] and sm[f + 1] == "A":
-            sm[f] = "M"
+        if not silent_flags[f] and (silent_flags[f - 1] or sm[f - 1] == "M") and sm[f] in ("A", "E") and not silent_flags[f + 1] and sm[f + 1] in ("A", "E"):
+            sm[f] = "H"
+        elif not silent_flags[f] and (silent_flags[f + 1] or sm[f + 1] == "M") and sm[f] in ("A", "E") and not silent_flags[f - 1] and sm[f - 1] in ("A", "E"):
+            sm[f] = "H"
 
     for f in range(total_frames):
         if silent_flags[f]:
@@ -851,6 +946,15 @@ def main():
         z1 = float(cut.get("zoom_end", default_z1))
         if z1 < z0 - 1e-6 and not cut.get("allow_zoom_out", False):
             raise RuntimeError(f"Zoom-out forbidden on beat '{cut.get('plate') or cut.get('video')}': zoom_start={z0} > zoom_end={z1}")
+        pname = cut.get("plate")
+        if pname and not is_animatic and not cut.get("force_closed", False) and not cut.get("allow_wide_speech", False):
+            pcfg_chk = cfg.get("plates", {}).get(pname, {})
+            if "mouth" in pcfg_chk and z0 < 1.35:
+                img_path = resolve(pcfg_chk["image"])
+                with Image.open(img_path) as im_chk:
+                    is_wide_plate = (im_chk.width / float(max(1, im_chk.height))) > 0.65
+                if is_wide_plate:
+                    print(f"[QA WARNING] Speaking beat '{pname}' ({cut['start']}..{cut['end']}s) has wide zoom_start={z0} < 1.35 on multi/3:4 plate — prefer zoomed close-up (>=1.45x) when lips move or set force_closed=true!")
 
     visemes, silent_flags = build_viseme_schedule(
         audio_wav, words_json, speech_windows, hum_windows, total_frames, subtitles_json=subtitles_json
@@ -1040,6 +1144,10 @@ def main():
             cy1 = float(c.get("norm_cy_end", c.get("norm_cy", 0.52)))
             cx_cur = cx0 + (cx1 - cx0) * u_zoom
             cy_cur = cy0 + (cy1 - cy0) * u_zoom
+            sh_amp = float(c.get("shake", 0.0))
+            if sh_amp > 0.0:
+                cx_cur += (sh_amp / float(c_img.width)) * math.sin(t_eval * 88.0) * math.cos(t_eval * 37.0)
+                cy_cur += (sh_amp / float(c_img.height)) * math.cos(t_eval * 94.0)
             out_fr, box = crop_lanczos(c_img, z0 + (z1 - z0) * u_zoom, cx_cur, cy_cur)
             if "vein_fx" in c:
                 out_fr = add_vein_pulse_fx(out_fr, box, t_eval, c["vein_fx"])
@@ -1158,6 +1266,29 @@ def main():
                 for r_i, r_im in enumerate(qa_rows):
                     qa_sheet.paste(r_im, (0, r_i * 200))
                 qa_sheet.save(os.path.join(args.previews, "qa_blink_mouth_sheet.jpg"), quality=92)
+            # Export all 7 viseme mouth variants [X, M, S, H, E, A, O] per speaking mouth plate for instant alignment/scar check
+            mouth_rows = []
+            vis_order = ["X", "M", "S", "H", "E", "A", "O"]
+            for pname, pcfg in cfg.get("plates", {}).items():
+                if pname not in plate_variants or "mouth" not in pcfg:
+                    continue
+                pv = plate_variants[pname]
+                mx, my = pcfg["mouth"]["center"]
+                mhalf = max(75, int(round(48 * max(1.0, float(pcfg["mouth"].get("scale", 1.0))))))
+                mcb = (max(0, int(mx - mhalf)), max(0, int(my - mhalf)),
+                       min(pv["open"]["X"].width, int(mx + mhalf)), min(pv["open"]["X"].height, int(my + mhalf)))
+                mrow = Image.new("RGB", (140 * len(vis_order), 160), (242, 242, 242))
+                md = ImageDraw.Draw(mrow)
+                for v_i, vc in enumerate(vis_order):
+                    vim = pv["open"].get(vc, pv["open"]["X"])
+                    mrow.paste(vim.crop(mcb).resize((140, 140), Image.Resampling.LANCZOS), (v_i * 140, 20))
+                    md.text((v_i * 140 + 4, 3), f"{pname[:10]}:{vc}", fill=(20, 20, 20))
+                mouth_rows.append(mrow)
+            if mouth_rows:
+                msheet = Image.new("RGB", (140 * len(vis_order), 160 * len(mouth_rows)))
+                for r_i, r_im in enumerate(mouth_rows):
+                    msheet.paste(r_im, (0, r_i * 160))
+                msheet.save(os.path.join(args.previews, "qa_lip_sync_strip.jpg"), quality=92)
 
     probe = subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate",

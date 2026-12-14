@@ -19,7 +19,7 @@ from scipy import ndimage
 
 def find_solid_dot_eyes(arr, lum, roi="full"):
     h, w, _ = arr.shape
-    y_min, y_max = int(0.20 * h), int(0.72 * h)
+    y_min, y_max = int(0.18 * h), int(0.78 * h)
     if roi == "left":
         x_min, x_max = int(0.08 * w), int(0.52 * w)
     elif roi == "right":
@@ -52,12 +52,13 @@ def find_solid_dot_eyes(arr, lum, roi="full"):
             solidity = area / float(bw * bh)
             if not (1.05 <= aspect <= 2.65 and solidity >= 0.56):
                 continue
-            # Require bright skin neighbors nearby (left/right/bottom within 8px) so dark buttons/hair blobs are ignored
-            px0, px1 = max(0, x0 - 8), min(w, x1 + 9)
-            py0, py1 = max(0, y0 - 4), min(h, y1 + 9)
+            # Require bright skin neighbors nearby (scaled to image width) so dark buttons/hair blobs are ignored
+            pad_sk = max(8, int(round(0.010 * w)))
+            px0, px1 = max(0, x0 - pad_sk), min(w, x1 + pad_sk + 1)
+            py0, py1 = max(0, y0 - pad_sk // 2), min(h, y1 + pad_sk + 1)
             patch = arr[py0:py1, px0:px1]
             skin_px = np.sum((patch[:, :, 0] > 185) & ((patch[:, :, 0] - patch[:, :, 2]) > 24))
-            if skin_px < max(18, int(0.25 * bw * bh)):
+            if skin_px < max(18, int(0.22 * bw * bh)):
                 continue
             cands.append({
                 "x0": x0, "y0": y0, "x1": x1, "y1": y1,
@@ -82,12 +83,12 @@ def find_solid_dot_eyes(arr, lum, roi="full"):
                 a, b = b, a
             dx = b["cx"] - a["cx"]
             dy = abs(b["cy"] - a["cy"])
-            if not (0.055 * w <= dx <= 0.28 * w):
+            if not (0.032 * w <= dx <= 0.28 * w):
                 continue
             if dy > 0.045 * h:
                 continue
             size_ratio = min(a["area"], b["area"]) / float(max(a["area"], b["area"]))
-            if size_ratio < 0.52:
+            if size_ratio < 0.35:
                 continue
             score = (a["solidity"] + b["solidity"]) * 100.0 + size_ratio * 50.0 - (dy / max(1.0, dx)) * 80.0
             if score > best_score:
@@ -183,16 +184,36 @@ def detect_mouth(arr, lum, eye_l, eye_r):
         pad_x, pad_y = max(18, int(round(0.32 * d))), max(9, int(round(0.15 * d)))
         box = [mx - pad_x, my - pad_y, mx + pad_x, my + pad_y]
         center = [mx, my]
+        mw_det = pad_x * 2
     else:
         mx0, my0, mx1, my1, mcx, mcy = best_comp
+        mw_det = mx1 - mx0 + 1
         pad_x = max(14, int(round(0.24 * d)))
         pad_y = max(9, int(round(0.15 * d)))
         box = [mx0 - pad_x, my0 - pad_y, mx1 + pad_x, my1 + pad_y]
-        center = [int(round(mcx)), int(round(mcy))]
+        center_x = mcx
+        # Anchor wide asymmetrical smirks/grins toward nose midline instead of pulled corner tail
+        if mw_det > 0.72 * d:
+            center_x = 0.55 * mcx + 0.45 * cx_mid
+        center = [int(round(center_x)), int(round(mcy))]
 
     skin_xy = pick_clean_skin_xy(arr, lum, center[0], box[1] - 5, search_r=7)
-    scale = round(max(0.65, min(1.35, d / 72.0)), 2)
-    return {"box": box, "skin_xy": skin_xy, "center": center, "scale": scale}
+    eye_h = max(eye_l["h"], eye_r["h"])
+    scale_ref = max(d, eye_h * 1.45)
+    scale = round(max(0.75, min(2.95, scale_ref / 72.0)), 2)
+    out = {"box": box, "skin_xy": skin_xy, "center": center, "scale": scale}
+
+    # 3/4 side-turn foreshortening detection: narrow far eye means head turned toward that side
+    ew_max = max(1.0, float(max(eye_l["w"], eye_r["w"])))
+    ew_diff = (eye_l["w"] - eye_r["w"]) / ew_max
+    if abs(ew_diff) >= 0.15:
+        out["aspect_x"] = 0.88
+        out["gradient_erase"] = True
+        shift_dir = 1.0 if ew_diff > 0 else -1.0
+        out["center"][0] = int(round(out["center"][0] + shift_dir * 0.14 * mw_det))
+    elif mw_det > 0.72 * d:
+        out["gradient_erase"] = True
+    return out
 
 
 def detect_brows(arr, lum, eye_l, eye_r):
@@ -337,13 +358,18 @@ def draw_preview(img, plate_entry, eyes, brow_info, out_path):
     zw, zh = (cw1 - cw0) * 2, (ch1 - ch0) * 2
     face_zoom = vis.crop((cw0, ch0, cw1, ch1)).resize((zw, zh), Image.Resampling.NEAREST)
 
-    # Render simulated synthetic blink beside calibration boxes so ink/tint mismatches show before rendering
-    from render_cartoon_short import apply_synthetic_blink
+    # Render simulated Blink + Open Mouth 'A' + Rounded Mouth 'O' beside calibration boxes
+    from render_cartoon_short import apply_synthetic_blink, build_mouth_variants
     sim_blink = apply_synthetic_blink(img, plate_entry["eye_specs"])
+    m_vars = build_mouth_variants(img, plate_entry["mouth"])
     blink_zoom = sim_blink.crop((cw0, ch0, cw1, ch1)).resize((zw, zh), Image.Resampling.NEAREST)
-    combined = Image.new("RGB", (zw * 2, zh))
+    mouth_a_zoom = m_vars.get("A", img).crop((cw0, ch0, cw1, ch1)).resize((zw, zh), Image.Resampling.NEAREST)
+    mouth_o_zoom = m_vars.get("O", img).crop((cw0, ch0, cw1, ch1)).resize((zw, zh), Image.Resampling.NEAREST)
+    combined = Image.new("RGB", (zw * 4, zh))
     combined.paste(face_zoom, (0, 0))
     combined.paste(blink_zoom, (zw, 0))
+    combined.paste(mouth_a_zoom, (zw * 2, 0))
+    combined.paste(mouth_o_zoom, (zw * 3, 0))
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     combined.save(out_path, quality=95)
 
