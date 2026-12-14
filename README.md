@@ -1,3 +1,5 @@
+
+
 # cartoon-dialogue-shorts
 
 A deterministic 2D animation engine and reusable AI coding agent skill (`SKILL.md` + `AGENTS.md`) for turning static 2D matte flat-shaded character plates and TTS dialogue tracks into frame-accurate `1080×1920` vertical comedy & explainer Shorts/Reels.
@@ -8,7 +10,9 @@ Built to run **standalone via CLI** or natively inside **Antigravity / coding-ag
 
 ## Demo
 
-https://github.com/user-attachments/assets/f29a7dcf-2854-4f02-b001-f017e9074da2
+
+https://github.com/user-attachments/assets/03205ae8-5740-4032-ae23-e3a5fb3fabb7
+
 
 ---
 
