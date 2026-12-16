@@ -191,6 +191,21 @@ def detect_mouth(arr, lum, eye_l, eye_r):
         pad_x = max(14, int(round(0.24 * d)))
         pad_y = max(9, int(round(0.15 * d)))
         box = [mx0 - pad_x, my0 - pad_y, mx1 + pad_x, my1 + pad_y]
+        # Never extend horizontal mouth-eraser box across dark cheek/jaw/chin outlines on 3/4 turned faces
+        y_chk0 = max(0, my0 - 2)
+        y_chk1 = min(lum.shape[0], box[3] + 2)
+        for lx in range(mx0 - 3, max(-1, box[0] - 1), -1):
+            if float(lum[y_chk0:y_chk1, lx].min()) < 115.0:
+                box[0] = max(box[0], lx + 5)
+                break
+        for rx in range(mx1 + 3, min(lum.shape[1], box[2] + 1)):
+            if float(lum[y_chk0:y_chk1, rx].min()) < 115.0:
+                box[2] = min(box[2], rx - 5)
+                break
+        for by in range(my1 + 3, min(lum.shape[0], box[3] + 1)):
+            if float(lum[by, max(0, box[0]):min(lum.shape[1], box[2])].min()) < 115.0:
+                box[3] = min(box[3], by - 4)
+                break
         center_x = mcx
         # Anchor wide asymmetrical smirks/grins toward nose midline instead of pulled corner tail
         if mw_det > 0.72 * d:
