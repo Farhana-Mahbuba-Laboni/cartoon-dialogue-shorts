@@ -1,10 +1,10 @@
-
-
 # cartoon-dialogue-shorts
 
-A deterministic 2D animation engine and reusable AI coding agent skill (`SKILL.md` + `AGENTS.md`) for turning static 2D matte flat-shaded character plates and TTS dialogue tracks into frame-accurate `1080×1920` vertical comedy & explainer Shorts/Reels.
+A Python + Swift 2D dialogue animation pipeline (plus reusable agent skill files) that turns static flat-shaded 2D character plates and voice tracks into `1080×1920` vertical Shorts/Reels.
 
-Built to run **standalone via CLI** or natively inside **Antigravity / coding-agent workspaces** with strict facial lock rules, Tahoma2D Rhubarb phonetic lip-sync, independent partner blinks, 48 kHz foley mixing, CoreText captions, and optional post-scene lesson/summary end-cards.
+> **Note:** This was my v1 2D pipeline for *UX Made Easy*. For the newer headless 3D Blender EEVEE version, see [3d-ux-studio](https://github.com/Farhana-Mahbuba-Laboni/3d-ux-studio).
+
+Runs standalone from the CLI or as a plugin skill inside coding-agent workspaces, handling plate calibration, Tahoma2D Rhubarb lip-sync, independent speaker/listener blinks, 48 kHz audio + foley mixing, and macOS CoreText captions.
 
 ---
 
@@ -49,34 +49,39 @@ https://github.com/user-attachments/assets/03205ae8-5740-4032-ae23-e3a5fb3fabb7
 
 ---
 
-## Key Technical Features
+## How the Scripts Work
 
-- **Zero-Drift Facial Animation Engine (`render_cartoon_short.py`):** Locks head silhouettes, torsos, outfits, and backgrounds (`0 px` cutout drift) while animating `4x`-supersampled webtoon mouth patches (`X, M, S, E, A, O`), curved blink lines, `expr_variants` / `cel_brow_swaps`, and `comic_fx` / `vein_fx` / `sweat_fx`.
-- **Tahoma2D Rhubarb Lip-Sync + Zero-Hang Gate:** Combines Rhubarb phonetic cues (with automatic word-hint fallback), `1`-frame `"M"` anticipation before `"A"` bursts, `1 px` jaw drop on `"A"` vowels, dry `[SPEECH]` interval gating, `-34 dB` RMS checks, and strict word-end clamping (`t <= last_word_end + 0.03s`).
-- **Dual-Character Calibration (`calibrate_plate.py`):** Detects solid dark oval dot eyes, mouths (auto-protecting `"X"` against open teeth), skin sample coordinates, and eyebrows — including `--roi left` / `--roi right` support so both speaker (`eye_specs`) and listener (`secondary_eye_specs`) blink independently on 2-shots.
-- **Audio Mixer + Real SFX Files (`mix_cartoon_audio.py`):** Generates continuous `48 kHz` room ambience (`living_room`, `office`, `cafe`, `outdoor`), derives timed foley (`whoosh`, `mug_clink`, `coffee_sip`, `remote_click`, `tension_pad`, `vein_pop_drop`, `sub_thump`), and mixes external `.wav`/`.mp3` SFX or outro music via `"type": "file"`.
-- **Helper Utilities:**
-  - `upscale_comic_plate.py` — 2x ink-sharpened PNG upscaler for tightly cropped/zoomed plates (`< 750px`).
-  - `make_title_card.py` — generates animated comic halftone time-skip cards (e.g., `"TWO WEEKS LATER..."`).
-  - `clean_cel_plate.py` — optional vector/cel plate smoothing helper (`"clean_cel": false` by default to keep natural ink taper).
-- **Native CoreText Captions (`render_cartoon_subtitles.swift`):** Renders `AvenirNext-Heavy` captions in either `"plan3"` (clean bold white `#FCFCFC` with crisp black stroke) or `"karaoke"` (speaker-coded `char_a`, `char_b`, `char_c` word highlights).
-- **Automated QA Contact Sheet:** Outputs `<previews>/qa_blink_mouth_sheet.jpg` (`X`, `BLINK`, and `A` crops across every active plate) alongside timestamped preview JPEGs so mouth boxes and blink skin patches can be inspected before shipping.
+### Calibration & locked facial animation (`calibrate_plate.py`, `render_cartoon_short.py`)
+`calibrate_plate.py` locates solid dot eyes, closed-line mouth boxes, skin sample patches, and brows on each static character plate. Passing `--roi left` or `--roi right` calibrates both characters on 2-shots so the silent listening partner (`secondary_eye_specs`) blinks on their own timing.
+
+During rendering, head silhouettes, outfits, and backgrounds stay locked while the engine draws 4x-supersampled mouth shapes (`X, M, S, E, A, O`), curved blink lines, expression swaps (`expr_variants` / `cel_brow_swaps`), and simple comic FX (`comic_fx`, `vein_fx`, `sweat_fx`). Each render also writes `<previews>/qa_blink_mouth_sheet.jpg` so you can check `X`, `BLINK`, and `A` crops across every plate before exporting.
+
+### Lip-sync & silence gating
+Lip-sync reads Tahoma2D Rhubarb phonetic cues (with a word-hint fallback if Rhubarb isn't installed), inserts 1-frame `M` anticipation before open `A` shapes, adds a 1 px jaw drop on `A` vowels, and gates speech against dry speech intervals, `-34 dB` RMS silence thresholds, and `last_word_end + 0.03s` so mouths close cleanly between lines.
+
+### Audio mixing & captions (`mix_cartoon_audio.py`, `render_cartoon_subtitles.swift`)
+`mix_cartoon_audio.py` normalizes voice tracks to 48 kHz (`-16 LUFS`), layers room tone (`living_room`, `office`, `cafe`, `outdoor`), generates basic foley cues (`whoosh`, `mug_clink`, `coffee_sip`, `remote_click`, `tension_pad`, `vein_pop_drop`, `sub_thump`), and mixes external `.wav`/`.mp3` SFX or music via `"type": "file"`.
+
+Captions are rendered natively via Apple CoreText (`render_cartoon_subtitles.swift`, `AvenirNext-Heavy`) in either `"plan3"` (bold white `#FCFCFC` with black outline) or `"karaoke"` (speaker-coded word highlights).
+
+### Helper scripts
+- `upscale_comic_plate.py`: 2x ink-sharpened PNG upscaler for tight crops under 750 px wide.
+- `make_title_card.py`: generates animated halftone time-skip cards (for example, `"TWO WEEKS LATER..."`).
+- `clean_cel_plate.py`: optional cel smoothing helper (disabled by default via `"clean_cel": false` to preserve ink taper).
 
 ---
 
-## Quickstart & Customization Guide
+## Quickstart
 
-### 1. Use as an AI Agent Skill (or Run Standalone)
-Drop the repo folder into your agent plugins/skills directory (preserving `plugin.json`, `rules/AGENTS.md`, `templates/`, `references/prompt_template.md`, and `skills/cartoon-dialogue-shorts/`), or run the scripts directly:
+### 1. Run standalone or as a plugin skill
+Keep the repo layout (`plugin.json`, `rules/AGENTS.md`, `templates/`, `references/prompt_template.md`, `skills/cartoon-dialogue-shorts/`) if installing as a coding-agent skill, or point directly to the scripts:
 
 ```bash
 export SKILL_DIR="./skills/cartoon-dialogue-shorts/scripts"
 ```
 
-### 2. Prepare & Calibrate Your Own Character Plates
-Create flat-shaded 2D plates with **neutral closed-line mouths** and **solid dark-brown vertical oval dot eyes** (attach your own character reference sheets and follow `references/prompt_template.md`).
-
-Start from `templates/project_template.json` (or `examples/timeline.json`) and calibrate each plate:
+### 2. Calibrate your character plates
+Use flat-shaded 2D plates with neutral closed-line mouths and solid dark oval dot eyes (see `references/prompt_template.md`). Starting from `templates/project_template.json` or `examples/timeline.json`, calibrate each plate:
 
 ```bash
 python3 "$SKILL_DIR/calibrate_plate.py" \
@@ -86,25 +91,25 @@ python3 "$SKILL_DIR/calibrate_plate.py" \
   --register ./project.json
 ```
 
-Inspect `/tmp/char_a_calm_calib.jpg` to confirm cyan eye boxes, green mouth bounds/center, and brow boxes align cleanly before rendering.
+Open `/tmp/char_a_calm_calib.jpg` to verify the eye boxes, mouth bounds, and brow regions before rendering.
 
 ### 3. Configure `audio_mix.json`, `project.json`, and `subtitles.json`
-Copy the starter configs from `templates/` or `examples/` into your episode folder:
-- Set `"sources"`, `"clips"`, `"scene"`, and optional `"extra_foley"` (`type: "file"`) in `audio_mix.json`.
-- Map shots, `zoom_start` / `zoom_end`, `"ease"` (`"snap_hold"` / `"ease_out_hold"`), `blink_times`, `secondary_blink_times`, and optional `"force_closed": true` end-card beats in `project.json`.
-- Choose `"subtitle_style": "plan3"` or `"karaoke"` and set word timestamps in `subtitles.json`.
+Copy the starter configs from `templates/` or `examples/`:
+- Set `"sources"`, `"clips"`, `"scene"`, and optional `"extra_foley"` in `audio_mix.json`.
+- Map shots, zoom ranges (`zoom_start` / `zoom_end`), easing (`"snap_hold"` / `"ease_out_hold"`), `blink_times`, `secondary_blink_times`, and optional `"force_closed": true` beats in `project.json`.
+- Pick `"subtitle_style": "plan3"` or `"karaoke"` and set word timestamps in `subtitles.json`.
 
-### 4. Mix Audio & Render the Short
+### 4. Mix audio and render
 
 ```bash
-# Step A: Mix 48 kHz dialogue + scene ambience + foley, and export dry speech intervals
+# Mix 48 kHz dialogue + scene ambience + foley, and export dry speech windows
 python3 "$SKILL_DIR/mix_cartoon_audio.py" \
   --config ./audio_mix.json \
   --project ./project.json \
   --out /tmp/dialogue_48k.wav \
   --speech-out /tmp/speech_windows.json
 
-# Step B: Render 1080x1920 H.264 video + QA contact sheet & preview JPEGs
+# Render 1080x1920 H.264 video + QA contact sheet & preview JPEGs
 python3 "$SKILL_DIR/render_cartoon_short.py" \
   --config ./project.json \
   --output /tmp/short_final.mp4 \
@@ -115,8 +120,8 @@ python3 "$SKILL_DIR/render_cartoon_short.py" \
 
 ## Requirements
 
-- **OS:** macOS (uses Apple `swiftc` + `Cocoa` / `CoreText` in `render_cartoon_subtitles.swift` with `AvenirNext-Heavy` system font)
-- **CLI Tools:** `ffmpeg`, `ffprobe`, `swiftc`, optional Tahoma2D `rhubarb` (`/Applications/Tahoma2D.app/Contents/Resources/rhubarb/rhubarb` — falls back cleanly if absent)
+- **OS:** macOS (`render_cartoon_subtitles.swift` compiles with `swiftc` against `Cocoa` / `CoreText` and uses the `AvenirNext-Heavy` system font)
+- **CLI tools:** `ffmpeg`, `ffprobe`, `swiftc`, optional Tahoma2D `rhubarb` (`/Applications/Tahoma2D.app/Contents/Resources/rhubarb/rhubarb`, falls back cleanly if absent)
 - **Python 3.10+:** `numpy`, `pillow`, `scipy`, `opencv-python`
 
 ```bash
@@ -125,10 +130,18 @@ pip install numpy pillow scipy opencv-python
 
 ---
 
+## Limitations
+
+- **macOS-only captions:** `render_cartoon_subtitles.swift` relies on Apple CoreText and macOS system fonts, so Linux/Windows runs require swapping the subtitle step.
+- **Plate constraints:** Calibration expects flat-shaded 2D art with solid dark dot eyes and neutral closed mouths. Realistic portraits, open-tooth resting plates, or heavy lighting gradients will not calibrate cleanly.
+- **Bring your own assets:** Character art, voice tracks, and third-party SFX files are not bundled in this repository.
+
+---
+
 ## Repository Structure
 
 ```text
-cartoon-dialogue-shorts-repo/
+cartoon-dialogue-shorts/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
@@ -161,4 +174,5 @@ cartoon-dialogue-shorts-repo/
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+- **Source code & templates:** [MIT License](./LICENSE).
+- **Demo characters & video:** All Rights Reserved (&copy; 2026 Farhana Mahbuba). Characters and artwork shown in the embedded demo video are excluded from the MIT license.
