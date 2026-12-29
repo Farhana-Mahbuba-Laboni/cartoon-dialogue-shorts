@@ -175,4 +175,4 @@ cartoon-dialogue-shorts/
 ## License
 
 - **Source code & templates:** [MIT License](./LICENSE).
-- **Demo characters & video:** All Rights Reserved (&copy; 2026 Farhana Mahbuba). Characters and artwork shown in the embedded demo video are excluded from the MIT license.
+- **Demo characters & video:** All Rights Reserved (&copy; 2026 Farhana Mahbuba Laboni). Characters and artwork shown in the embedded demo video are excluded from the MIT license.
